@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prefix — typo-tolerant autocomplete engine</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,'Segoe UI',sans-serif;background:#fafafa;color:#18181b;font-size:14px}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+header{height:52px;background:#fff;border-bottom:1px solid #e4e4e7;display:flex;align-items:center;gap:16px;padding:0 20px}
+.logo{width:28px;height:28px;border:1px solid #d4d4d8;border-radius:8px;display:grid;place-items:center;color:#1d4ed8}
+header h1{font-size:15px;margin:0;font-weight:600}header .sub{color:#71717a;font-size:12px}
+header .spacer{flex:1}.tag{font-size:11px;border:1px solid #e4e4e7;border-radius:999px;padding:3px 10px;color:#52525b;background:#fff}
+.layout{display:grid;grid-template-columns:208px 1fr 320px;gap:0;min-height:calc(100vh - 52px)}
+nav{border-right:1px solid #e4e4e7;background:#fff;padding:16px 12px}
+nav .h{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#a1a1aa;margin:8px 8px}
+nav a{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:6px;color:#3f3f46;text-decoration:none;font-size:13px}
+nav a.on{background:#f4f4f5;color:#18181b;font-weight:500}nav svg{flex:none}
+main{padding:20px;min-width:0}
+aside{border-left:1px solid #e4e4e7;background:#fff;padding:20px}
+.card{background:#fff;border:1px solid #e4e4e7;border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{font-size:13px;margin:0 0 4px;font-weight:600}.card p{color:#71717a;font-size:12px;margin:0 0 12px;line-height:1.5}
+aside h2{font-size:13px;margin:0 0 12px}
+button{background:#1d4ed8;color:#fff;border:1px solid #1d4ed8;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:500;cursor:pointer;font-family:inherit}
+button.ghost{background:#fff;color:#18181b;border-color:#d4d4d8}
+button:hover{opacity:.9}
+label{display:block;font-size:12px;color:#52525b;margin:12px 0 4px}
+input[type=range]{width:100%;accent-color:#1d4ed8}
+input[type=text],select{width:100%;padding:8px;border:1px solid #d4d4d8;border-radius:8px;font-family:inherit;font-size:13px;background:#fff}
+#q{font-size:16px;padding:12px 14px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:#71717a;font-weight:500;padding:6px 8px;border-bottom:1px solid #e4e4e7}
+td{padding:6px 8px;border-bottom:1px solid #f4f4f5;vertical-align:middle}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:#fff;border:1px solid #e4e4e7;border-radius:10px;padding:14px}
+.kpi .v{font-size:22px;font-weight:600}.kpi .l{font-size:11px;color:#71717a;margin-top:2px;text-transform:uppercase;letter-spacing:.06em}
+.bar{height:8px;background:#f4f4f5;border-radius:4px;overflow:hidden;min-width:64px}.bar i{display:block;height:100%;background:#1d4ed8}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid #e4e4e7;white-space:nowrap}
+.pill.fuzzy{color:#b45309;border-color:#fde68a}.pill.exact{color:#15803d;border-color:#bbf7d0}.pill.token{color:#1d4ed8;border-color:#bfdbfe}
+.sugg{border:1px solid #e4e4e7;border-radius:8px;margin-top:8px;overflow:hidden}
+.sugg div{padding:10px 14px;display:flex;gap:10px;align-items:center;cursor:pointer;border-bottom:1px solid #f4f4f5}
+.sugg div:last-child{border-bottom:0}.sugg div.sel{background:#f4f4f5}
+.sugg .term{flex:1}.sugg .term b{font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.log{font-size:12px;color:#52525b;line-height:1.7;max-height:180px;overflow:auto}
+small{color:#a1a1aa}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}nav,aside{border:0}}
+</style></head>
+<body>
+<header><div class="logo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div>
+<div><h1>Prefix</h1></div><div class="sub">typo-tolerant autocomplete engine</div>
+<div class="spacer"></div><span class="tag">interactive demo · synthetic catalogue, labelled</span>
+<span class="tag mono">stdlib core</span></header>
+<div class="layout">
+<nav><div class="h">Workspace</div>
+<a href="#" class="on"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Search console</a>
+<a href="#breakdown"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Scoring breakdown</a>
+<a href="#decay"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 17c4 0 4-10 8-10s4 6 10 6"/></svg>Popularity decay</a>
+<div class="h">About</div>
+<a href="../README.md">README</a><a href="../docs/ARCHITECTURE.md">Architecture</a><a href="../docs/DECISIONS.md">Decision records</a></nav>
+<main>
+<div class="kpis">
+ <div class="kpi"><div class="v" id="k-terms">–</div><div class="l">Terms indexed</div></div>
+ <div class="kpi"><div class="v" id="k-tokens">–</div><div class="l">Tokens indexed</div></div>
+ <div class="kpi"><div class="v" id="k-latency">–</div><div class="l">Last query (ms)</div></div>
+ <div class="kpi"><div class="v" id="k-budget">50</div><div class="l">p95 budget (ms)</div></div>
+</div>
+<div class="card"><h2>Type to search</h2>
+<p>Real trie + Levenshtein-automaton fuzzy traversal in JS, mirroring <span class="mono">src/prefix/</span>.
+Try <span class="mono">wireless</span>, the typo <span class="mono">keybord</span>, or a token match like
+<span class="mono">desk</span>. Arrow keys navigate; Enter or click records a click and boosts the term.</p>
+<input type="text" id="q" placeholder="Search the synthetic catalogue…" autocomplete="off" value="wireless">
+<div class="sugg" id="suggestions"></div>
+<div class="row" style="margin-top:12px"><span class="pill" id="verdict">–</span>
+<small id="typo-note"></small></div></div>
+
+<div class="card" id="breakdown"><h2>Candidate scoring breakdown</h2>
+<p>Weighted components sum to the total score: match quality, log-scaled decayed popularity,
+personalisation. Move the weight sliders and watch the ranking re-blend.</p>
+<table><thead><tr><th>Term</th><th>Score</th><th>Match</th><th>Popularity</th><th>Personal</th><th>Type</th></tr></thead>
+<tbody id="scores"></tbody></table></div>
+
+<div class="grid2">
+<div class="card" id="decay"><h2>Popularity decay</h2>
+<p><span class="mono">desk lamp</span> was huge (12,000) but stale; <span class="mono">desk organizer</span>
+is fresh (1,800). Decayed popularity over the next 120 days at the selected half-life.</p>
+<svg id="decay-chart" width="100%" height="160" viewBox="0 0 360 160"></svg>
+<div class="row"><span class="pill">desk lamp · 12,000 · 240d old</span>
+<span class="pill token">desk organizer · 1,800 · 1d old</span></div></div>
+<div class="card"><h2>Index updates</h2>
+<p>Incremental updates invalidate only the trie path they touch. Add a term or click a
+suggestion; the next query sees it immediately.</p>
+<div class="log mono" id="log"></div></div>
+</div>
+</main>
+<aside>
+<h2>Ranking controls</h2>
+<label>Match weight <span class="mono" id="w-match-v"></span></label>
+<input type="range" id="w-match" min="0" max="100" value="50">
+<label>Popularity weight <span class="mono" id="w-pop-v"></span></label>
+<input type="range" id="w-pop" min="0" max="100" value="35">
+<label>Personalisation weight <span class="mono" id="w-pers-v"></span></label>
+<input type="range" id="w-pers" min="0" max="100" value="15">
+<label>Popularity half-life (days) <span class="mono" id="half-v"></span></label>
+<input type="range" id="half" min="3" max="120" value="30">
+<label>User profile</label>
+<select id="profile">
+ <option value="none">Anonymous (no personalisation)</option>
+ <option value="audio">Audio fan (affinity: audio)</option>
+ <option value="fitness">Fitness fan (affinity: fitness)</option>
+</select>
+<h2 style="margin-top:24px">Add a term</h2>
+<label>Term</label><input type="text" id="new-term" placeholder="wireless earbuds case">
+<label>Category</label>
+<select id="new-cat"><option>audio</option><option>computing</option><option>fitness</option><option>accessories</option><option>furniture</option></select>
+<div class="row" style="margin-top:12px"><button id="add">Index term</button></div>
+<p style="color:#71717a;font-size:12px;line-height:1.5;margin-top:16px">
+Typo budget by query length: 0 edits under 4 chars, 1 edit for 4–7, 2 edits from 8.
+Fuzzy candidates take a 35% match-quality penalty per edit, so a correction never
+outranks an equally popular exact match.</p>
+</aside>
+</div>
+<script>
+"use strict";
+// --- Synthetic catalogue (labelled): term, popularity, category, ageDays
+const CATALOGUE = [
+ ["wireless earbuds",9400,"audio",1],["wireless headphones",8100,"audio",2],
+ ["wireless charger",5200,"accessories",3],["wireless speaker",4300,"audio",5],
+ ["mechanical keyboard",7300,"computing",1],["keyboard wrist rest",900,"computing",20],
+ ["laptop stand",4600,"computing",4],["laptop sleeve",2100,"accessories",40],
+ ["running shoes",8800,"fitness",2],["yoga mat",3900,"fitness",6],
+ ["cafe latte beans",1500,"grocery",3],["standing desk",6700,"furniture",2],
+ ["desk lamp",12000,"furniture",240],["desk organizer",1800,"furniture",1],
+ ["noise cancelling headphones",7600,"audio",3],["bluetooth speaker",3900,"audio",9],
+ ["usb c hub",3400,"computing",7],["monitor arm",2800,"computing",12],
+ ["ergonomic chair",5900,"furniture",15],["foam roller",1700,"fitness",4],
+ ["resistance bands",2400,"fitness",8],["coffee grinder",3100,"grocery",6],
+ ["pour over kettle",1900,"grocery",11],["phone case",6600,"accessories",2],
+ ["tablet stand",1300,"accessories",25],["webcam cover",800,"computing",30],
+ ["desk mat",2200,"furniture",5],["floor lamp",2600,"furniture",18],
+ ["trail running shoes",4200,"fitness",3],["smart watch strap",1500,"accessories",14]
+];
+const normalize = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim().replace(/\s+/g," ");
+const maxEditsFor = n => n < 4 ? 0 : n < 8 ? 1 : 2;
+
+// --- Trie with per-node top-pool caching (mirrors src/prefix/trie.py)
+class Trie {
+  constructor(cacheSize=64){ this.root={children:{},entry:null,cache:null}; this.cacheSize=cacheSize; this.size=0; }
+  insert(entry){ let node=this.root; node.cache=null;
+    for(const ch of entry.term){ node=node.children[ch]??={children:{},entry:null,cache:null}; node.cache=null; }
+    if(!node.entry) this.size++; node.entry=entry; return entry; }
+  get(term){ const n=this.nodeFor(term); return n?n.entry:null; }
+  nodeFor(prefix){ let node=this.root;
+    for(const ch of prefix){ node=node.children[ch]; if(!node) return null; } return node; }
+  touch(term){ let node=this.root; node.cache=null;
+    for(const ch of term){ node=node.children[ch]; if(!node) return; node.cache=null; } }
+  poolOf(node){ if(node.cache) return node.cache;
+    let cand = node.entry?[node.entry]:[];
+    for(const child of Object.values(node.children)) cand=cand.concat(this.poolOf(child));
+    cand.sort((a,b)=>b.popularity-a.popularity||a.term.localeCompare(b.term));
+    node.cache=cand.slice(0,this.cacheSize); return node.cache; }
+  topPool(prefix){ const n=this.nodeFor(prefix); return n?this.poolOf(n).slice():[]; }
+  fuzzy(query,maxEdits){ // Levenshtein DP row down the trie
+    const results={}; if(!query||maxEdits<1) return results;
+    const nextRow=(row,ch)=>{ const nr=[row[0]+1];
+      for(let j=1;j<=query.length;j++) nr.push(Math.min(nr[j-1]+1,row[j]+1,row[j-1]+(query[j-1]===ch?0:1)));
+      return nr; };
+    const init=Array.from({length:query.length+1},(_,i)=>i);
+    const stack=Object.entries(this.root.children).map(([ch,n])=>[n,ch,nextRow(init,ch)]);
+    while(stack.length){ const [node,path,row]=stack.pop(); const dist=row[row.length-1];
+      if(path.length>=query.length-maxEdits&&dist<=maxEdits)
+        for(const e of this.poolOf(node)) if(!(e.term in results)||dist<results[e.term]) results[e.term]=dist;
+      if(Math.min(...row)>maxEdits||path.length>=query.length+maxEdits) continue;
+      for(const [ch,child] of Object.entries(node.children)) stack.push([child,path+ch,nextRow(row,ch)]);
+    } return results; }
+}
+
+// --- Engine (mirrors src/prefix/engine.py + ranking.py)
+const engine = {
+  trie:new Trie(64), tokenTrie:new Trie(128), tokenTerms:{}, maxPop:1,
+  add(term,popularity,category,ageDays){
+    const t=normalize(term); let e=this.trie.get(t);
+    if(e){ e.popularity+=popularity; e.ageDays=Math.min(e.ageDays,ageDays); this.trie.touch(t); }
+    else e=this.trie.insert({term:t,display:term,popularity,category,ageDays});
+    for(const token of new Set(t.split(" "))){
+      if(token===t) continue;
+      (this.tokenTerms[token]??={})[t]=e.popularity;
+      const te=this.tokenTrie.get(token);
+      if(!te) this.tokenTrie.insert({term:token,display:token,popularity:e.popularity,category:"",ageDays});
+      else if(e.popularity>te.popularity){ te.popularity=e.popularity; this.tokenTrie.touch(token); }
+    }
+    this.maxPop=Math.max(this.maxPop,e.popularity); return e;
+  },
+  expandToken(token){ const terms=this.tokenTerms[token]||{};
+    return Object.entries(terms).sort((a,b)=>b[1]-a[1]).slice(0,32)
+      .map(([t])=>this.trie.get(t)).filter(Boolean); },
+  suggest(query,opts){
+    const q=normalize(query), single=!q.includes(" "), cand={};
+    const offer=(e,dist,type,matchLen)=>{ const cur=cand[e.term];
+      const rank=[dist,type==="fuzzy"?1:0];
+      if(!cur||rank[0]<cur.dist||(rank[0]===cur.dist&&rank[1]<(cur.type==="fuzzy"?1:0)))
+        cand[e.term]={e,dist,type,matchLen}; };
+    if(!q) for(const e of this.trie.topPool("")) offer(e,0,"popular");
+    else{
+      for(const e of this.trie.topPool(q)) offer(e,0,"exact_prefix");
+      if(single) for(const te of this.tokenTrie.topPool(q))
+        for(const e of this.expandToken(te.term)) offer(e,0,"token_prefix",te.term.length);
+      const edits=maxEditsFor(q.length);
+      if(edits>0){
+        for(const [term,dist] of Object.entries(this.trie.fuzzy(q,edits))){
+          if(term.length<q.length&&q.startsWith(term)) continue;
+          const e=this.trie.get(term); if(e) offer(e,dist,"fuzzy");
+        }
+        if(single) for(const [token,dist] of Object.entries(this.tokenTrie.fuzzy(q,edits)))
+          for(const e of this.expandToken(token)) offer(e,dist,"fuzzy",token.length);
+      }
+    }
+    const total=opts.wMatch+opts.wPop+opts.wPers||1;
+    const [wm,wp,wpe]=[opts.wMatch/total,opts.wPop/total,opts.wPers/total];
+    return Object.values(cand).map(({e,dist,type,matchLen})=>{
+      const decayed=e.popularity*Math.pow(0.5,e.ageDays/opts.halfLife);
+      const popScore=Math.min(1,Math.log1p(decayed)/Math.log1p(Math.max(1,this.maxPop)));
+      const coverage=q?Math.min(1,q.length/Math.max(1,matchLen||e.term.length)):0;
+      let quality=q?0.6+0.4*coverage:0.6;
+      if(dist) quality*=Math.max(0.1,1-0.35*dist);
+      const personal=opts.profile&&opts.profile[e.category]?0.7:0;
+      const components={match:wm*quality,popularity:wp*popScore,personal:wpe*personal};
+      return {term:e.term,display:e.display,category:e.category,type,dist,decayed,
+              components,score:components.match+components.popularity+components.personal};
+    }).sort((a,b)=>b.score-a.score||b.decayed-a.decayed||a.term.localeCompare(b.term)).slice(0,8);
+  }
+};
+for(const [term,pop,cat,age] of CATALOGUE) engine.add(term,pop,cat,age);
+
+// --- UI
+const $=id=>document.getElementById(id);
+let selected=0, current=[];
+function log(msg){ const el=$("log"); el.innerHTML=`<div>${msg}</div>`+el.innerHTML; }
+function opts(){ return { wMatch:+$("w-match").value, wPop:+$("w-pop").value,
+  wPers:+$("w-pers").value, halfLife:+$("half").value,
+  profile: $("profile").value==="none"?null:{[$("profile").value]:1} }; }
+function highlight(term,q){ const i=term.indexOf(q);
+  if(!q||i<0) return term;
+  return term.slice(0,i)+"<b>"+term.slice(i,i+q.length)+"</b>"+term.slice(i+q.length); }
+function render(){
+  $("w-match-v").textContent=$("w-match").value;
+  $("w-pop-v").textContent=$("w-pop").value;
+  $("w-pers-v").textContent=$("w-pers").value;
+  $("half-v").textContent=$("half").value+"d";
+  $("k-terms").textContent=engine.trie.size;
+  $("k-tokens").textContent=Object.keys(engine.tokenTerms).length;
+  const q=$("q").value, t0=performance.now();
+  current=engine.suggest(q,opts());
+  const ms=performance.now()-t0;
+  $("k-latency").textContent=ms.toFixed(2);
+  selected=Math.min(selected,Math.max(0,current.length-1));
+  const nq=normalize(q);
+  $("suggestions").innerHTML=current.length?current.map((r,i)=>
+    `<div data-i="${i}" class="${i===selected?"sel":""}"><span class="term">${highlight(r.display,nq)}</span>
+     <span class="pill ${r.type==="fuzzy"?"fuzzy":r.type==="token_prefix"?"token":"exact"}">${r.type}${r.dist?" · "+r.dist+" edit":""}</span>
+     <span class="mono">${r.score.toFixed(3)}</span></div>`).join("")
+    :`<div><span class="term">No suggestions — try a shorter prefix or check the spelling.</span></div>`;
+  document.querySelectorAll("#suggestions div[data-i]").forEach(el=>{
+    el.onclick=()=>choose(+el.dataset.i);
+    el.onmouseenter=()=>{selected=+el.dataset.i;renderSelection();};
+  });
+  const fuzzyCount=current.filter(r=>r.type==="fuzzy").length;
+  $("verdict").textContent=`${current.length} suggestions · ${fuzzyCount} fuzzy · ${ms.toFixed(2)} ms`;
+  $("typo-note").textContent=nq?`typo budget for "${nq}": ${maxEditsFor(nq.length)} edit(s)`:"empty query: trending terms";
+  $("scores").innerHTML=current.map(r=>`<tr><td>${r.display}</td>
+    <td class="mono">${r.score.toFixed(3)}</td>
+    ${["match","popularity","personal"].map(k=>
+      `<td><div class="row"><span class="bar"><i style="width:${Math.round(r.components[k]*200)}%"></i></span>
+       <span class="mono">${r.components[k].toFixed(3)}</span></div></td>`).join("")}
+    <td><span class="pill ${r.type==="fuzzy"?"fuzzy":r.type==="token_prefix"?"token":"exact"}">${r.type}</span></td></tr>`).join("");
+  drawDecay();
+}
+function renderSelection(){ document.querySelectorAll("#suggestions div[data-i]")
+  .forEach(el=>el.classList.toggle("sel",+el.dataset.i===selected)); }
+function choose(i){ const r=current[i]; if(!r) return;
+  const e=engine.trie.get(r.term); e.popularity+=25; e.ageDays=0; engine.trie.touch(r.term);
+  engine.maxPop=Math.max(engine.maxPop,e.popularity);
+  log(`click: "${r.term}" popularity -> ${e.popularity}, age reset (cache path invalidated)`);
+  $("q").value=r.display; render(); }
+function drawDecay(){ const half=+$("half").value, W=360,H=160,pad=24;
+  const series=[[12000,240,"#a1a1aa"],[1800,1,"#1d4ed8"]];
+  const maxY=12000*Math.pow(0.5,240/half)*1.2+200;
+  const pts=([pop,age])=>Array.from({length:25},(_,i)=>{ const d=i*5;
+    const v=pop*Math.pow(0.5,(age+d)/half);
+    return `${pad+d/120*(W-2*pad)},${H-pad-Math.min(1,v/maxY)*(H-2*pad)}`; }).join(" ");
+  $("decay-chart").innerHTML=
+    `<line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#e4e4e7"/>
+     <line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H-pad}" stroke="#e4e4e7"/>
+     ${series.map(s=>`<polyline points="${pts(s)}" fill="none" stroke="${s[2]}" stroke-width="2"/>`).join("")}
+     <text x="${pad}" y="${H-6}" font-size="10" fill="#71717a">today</text>
+     <text x="${W-pad-52}" y="${H-6}" font-size="10" fill="#71717a">+120 days</text>
+     <text x="${pad+2}" y="${pad-6}" font-size="10" fill="#71717a">decayed popularity</text>`;
+}
+$("q").addEventListener("input",()=>{selected=0;render();});
+$("q").addEventListener("keydown",ev=>{
+  if(ev.key==="ArrowDown"){ev.preventDefault();selected=Math.min(selected+1,current.length-1);renderSelection();}
+  if(ev.key==="ArrowUp"){ev.preventDefault();selected=Math.max(selected-1,0);renderSelection();}
+  if(ev.key==="Enter") choose(selected);
+});
+for(const id of ["w-match","w-pop","w-pers","half","profile"])
+  $(id).addEventListener("input",render);
+$("add").onclick=()=>{ const term=$("new-term").value.trim(); if(!term) return;
+  engine.add(term,40,$("new-cat").value,0);
+  log(`indexed: "${normalize(term)}" (${$("new-cat").value}) — visible to the next query`);
+  $("q").value=term; selected=0; render(); };
+log(`indexed ${engine.trie.size} synthetic terms, ${Object.keys(engine.tokenTerms).length} tokens`);
+render();
+</script>
+</body></html>
